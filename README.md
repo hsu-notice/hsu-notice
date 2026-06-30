@@ -23,14 +23,14 @@ HSU Notice는 AI가 각 공지의 자격요건을 자동으로 분석해, 학년
 
 ## 기술 스택
 
-| 영역 | 기술 |
-|------|------|
-| 모바일 | 
-| 백엔드 |
+| 영역 | 기술                           |
+|------|------------------------------|
+| 모바일 | React Native (CLI)           |
+| 백엔드 | Python                       |
 | AI | Gemini API (gemini-2.5-flash) |
-| 데이터베이스 | PostgreSQL |
-| 푸시 알림 | Firebase Cloud Messaging |
-| 배포 | 
+| 데이터베이스 | PostgreSQL                   |
+| 푸시 알림 | Firebase Cloud Messaging     |
+| 배포 |                              |
 
 <br>
 
@@ -55,8 +55,7 @@ HSU Notice는 AI가 각 공지의 자격요건을 자동으로 분석해, 학년
 
 ```
 main          ← 배포 브랜치 (직접 push 금지)
-dev           ← 통합 브랜치
-feature/이름   ← 기능 개발
+feature/이름   ← 기능 개발 → main으로 PR
 ```
 
 ### 커밋 메시지
