@@ -1,40 +1,48 @@
 import React from 'react';
+import { Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import type { RootStackParamList } from './types';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
-import OnboardingScreen from './screens/OnboardingScreen';
-import FeedScreen from './screens/FeedScreen';
-import NotificationSettingsScreen from './screens/NotificationSettingsScreen';
-import NoticeDetailScreen from './screens/NoticeDetailScreen';
+import NoticeListScreen from './screens/NoticeListScreen';
+import HomeScreen from './screens/HomeScreen';
+import ProfileScreen from './screens/ProfileScreen';
+import KeywordScreen from './screens/KeywordScreen';
+import SettingsScreen from './screens/SettingsScreen';
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator();
+
+const tabIcon = (emoji: string) => () => <Text style={{ fontSize: 18 }}>{emoji}</Text>;
 
 export default function AppNavigator() {
   return (
     <NavigationContainer>
-      <Stack.Navigator initialRouteName="Onboarding">
-        <Stack.Screen
-          name="Onboarding"
-          component={OnboardingScreen}
-          options={{ headerShown: false }}
+      <Tab.Navigator initialRouteName="Home">
+        <Tab.Screen
+          name="Notices"
+          component={NoticeListScreen}
+          options={{ title: '공지', tabBarIcon: tabIcon('📋') }}
         />
-        <Stack.Screen
-          name="Feed"
-          component={FeedScreen}
-          options={{ title: 'HSU Notice', headerBackVisible: false }}
+        <Tab.Screen
+          name="Keyword"
+          component={KeywordScreen}
+          options={{ title: '키워드', tabBarIcon: tabIcon('🔖') }}
         />
-        <Stack.Screen
-          name="NotificationSettings"
-          component={NotificationSettingsScreen}
-          options={{ title: '알림 설정' }}
+        <Tab.Screen
+          name="Home"
+          component={HomeScreen}
+          options={{ title: '홈', tabBarIcon: tabIcon('🏠') }}
         />
-        <Stack.Screen
-          name="NoticeDetail"
-          component={NoticeDetailScreen}
-          options={{ title: '공지 상세' }}
+        <Tab.Screen
+          name="Profile"
+          component={ProfileScreen}
+          options={{ title: '내 정보', tabBarIcon: tabIcon('👤') }}
         />
-      </Stack.Navigator>
+        <Tab.Screen
+          name="Settings"
+          component={SettingsScreen}
+          options={{ title: '설정', tabBarIcon: tabIcon('⚙️') }}
+        />
+      </Tab.Navigator>
     </NavigationContainer>
   );
 }
