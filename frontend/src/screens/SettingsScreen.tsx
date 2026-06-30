@@ -12,10 +12,6 @@ export default function SettingsScreen() {
         <Text style={styles.label}>푸시 알림</Text>
         <Switch value={pushOn} onValueChange={setPushOn} />
       </View>
-      <View style={styles.row}>
-        <Text style={styles.label}>버전</Text>
-        <Text style={styles.value}>0.0.1</Text>
-      </View>
 
     </View>
   );

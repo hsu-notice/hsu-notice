@@ -9,7 +9,6 @@ export default function NoticeListScreen() {
 
   return (
     <View style={styles.container}>
-      {/* 상단 토글 */}
       <View style={styles.toggleRow}>
         <TouchableOpacity
           style={[styles.toggleBtn, !onlyMine && styles.toggleActive]}

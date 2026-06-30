@@ -23,7 +23,6 @@ export default function ProfileScreen() {
         <Text style={styles.value}>재학</Text>
       </View>
 
-      <Text style={styles.note}>※ 수정 폼은 추후 구성</Text>
     </View>
   );
 }
