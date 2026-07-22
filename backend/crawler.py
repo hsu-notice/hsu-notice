@@ -1,0 +1,119 @@
+import requests
+from bs4 import BeautifulSoup
+
+BASE = "https://hansung.ac.kr"
+LIST_URL = f"{BASE}/bbs/hansung/2127/artclList.do"
+
+# 학교 서버가 봇 차단 안 하도록 브라우저처럼 위장
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                  "AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/120.0 Safari/537.36"
+}
+
+
+def fetch_notice_list(page: int = 1):
+    """공지 목록 페이지에서 글 목록을 뽑아온다."""
+    res = requests.get(LIST_URL, params={"page": page}, headers=HEADERS, timeout=10)
+    res.raise_for_status()
+    soup = BeautifulSoup(res.text, "html.parser")
+
+    notices = []
+    seen = set()  # 중복 제거용 (상단 고정공지가 목록에 또 나옴)
+
+    # artclView 링크를 직접 찾아서 그 부모 행(tr)을 기준으로 파싱
+    for link_tag in soup.select("a[href*='artclView.do']"):
+        row = link_tag.find_parent("tr")
+        if not row:
+            continue
+
+        href = link_tag.get("href", "")
+        # href 예: /bbs/hansung/2127/223483/artclView.do
+        parts = href.strip("/").split("/")
+        notice_id = parts[3] if len(parts) > 3 else None
+        if not notice_id or notice_id in seen:
+            continue
+        seen.add(notice_id)
+
+        # 제목: 링크 안의 순수 텍스트 (카테고리 em, '새글' 등 부가 텍스트 섞일 수 있음)
+        title = link_tag.get_text(strip=True)
+
+        # 카테고리 (제목 앞 태그) — em 또는 특정 span
+        cat_tag = link_tag.select_one("em, .category, .cate")
+        category = cat_tag.get_text(strip=True) if cat_tag else ""
+        # 제목에서 카테고리 텍스트가 앞에 붙어 있으면 제거
+        if category and title.startswith(category):
+            title = title[len(category):].strip()
+        # '새글' 꼬리표 제거
+        title = title.replace("새글", "").strip()
+
+        # 같은 행의 td들에서 작성자/작성일 추출
+        cols = row.find_all("td")
+        writer = ""
+        date = ""
+        for c in cols:
+            txt = c.get_text(strip=True)
+            # 날짜 형식(2026.07.21)이면 작성일로 인식
+            if len(txt) == 10 and txt.count(".") == 2:
+                date = txt
+        # 작성자는 보통 날짜 앞 컬럼 — 부서명 키워드로 잡거나 위치로
+        # 우선 위치 기반: 제목 td 다음쪽 td들 중 날짜/숫자 아닌 것
+        for c in cols:
+            txt = c.get_text(strip=True)
+            if txt and txt != date and "팀" in txt or "센터" in txt or "대학" in txt:
+                writer = txt
+                break
+
+        notices.append({
+            "id": notice_id,
+            "title": title,
+            "category": category,
+            "writer": writer,
+            "date": date,
+            "url": f"{BASE}{href}",
+        })
+
+    return notices
+
+
+def fetch_notice_detail(notice_id: str):
+    """개별 공지 상세 페이지에서 제목·본문 텍스트를 뽑아온다."""
+    url = f"{BASE}/bbs/hansung/2127/{notice_id}/artclView.do"
+    res = requests.get(url, headers=HEADERS, timeout=10)
+    res.raise_for_status()
+    soup = BeautifulSoup(res.text, "html.parser")
+
+    # 제목: 본문 영역 위의 제목 태그 (strong 또는 view 영역 헤더)
+    title_tag = soup.select_one(".board-view strong, .view-title, .artclViewTitle")
+    title = title_tag.get_text(strip=True) if title_tag else ""
+
+    # 본문 영역 — 실제 내용은 'view viewCont' 클래스
+    body_tag = soup.select_one(".viewCont")
+    body_text = body_tag.get_text("\n", strip=True) if body_tag else ""
+
+    # 첨부파일 링크 수집 (.hwp, .pdf 등)
+    attachments = []
+    for a in soup.select("a[href*='download.do']"):
+        fname = a.get_text(strip=True)
+        if fname:
+            attachments.append({
+                "name": fname,
+                "url": f"{BASE}{a.get('href')}",
+            })
+
+    return {
+        "id": notice_id,
+        "title": title,
+        "body": body_text,       # 이미지뿐인 글은 빈 문자열일 수 있음
+        "attachments": attachments,
+        "url": url,
+    }
+
+
+# 단독 실행 시 테스트
+if __name__ == "__main__":
+    detail = fetch_notice_detail("223374")  # 트랙변경 공지
+    print("제목:", detail["title"])
+    print("첨부:", [a["name"] for a in detail["attachments"]])
+    print("=== 본문 ===")
+    print(detail["body"][:500] if detail["body"] else "(본문 텍스트 없음 — 이미지 공지)")
