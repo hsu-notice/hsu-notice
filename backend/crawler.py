@@ -102,9 +102,18 @@ def fetch_notice_detail(notice_id: str):
 
     # 본문 영역
     body_tag = soup.select_one(".viewCont")
-    body_text = body_tag.get_text("\n", strip=True) if body_tag else ""
+    if body_tag:
+        # <br>과 <p>는 줄바꿈으로 살리고, 나머지 잘게 쪼개진 태그는 이어붙임
+        for br in body_tag.find_all("br"):
+            br.replace_with("\n")
+        # 문단(p, div) 뒤에 줄바꿈 표시 삽입
+        for p in body_tag.find_all(["p", "div"]):
+            p.append("\n")
+        # separator 없이 추출 → 글자 단위 줄바꿈 방지
+        body_text = body_tag.get_text()
+    else:
+        body_text = ""
 
-    # 본문 앞 메타데이터(작성일/작성자/조회수) 노이즈 제거
     body_text = _clean_body(body_text)
 
     # 첨부파일 링크 수집 (.hwp, .pdf 등)
@@ -127,14 +136,15 @@ def fetch_notice_detail(notice_id: str):
 
 
 def _clean_body(text: str) -> str:
-    """본문 앞에 섞여 나오는 작성일/작성자/조회수 및 카테고리·제목 반복을 제거."""
+    """본문 앞 메타데이터 제거 + 과도한 줄바꿈/공백 정리."""
+    import re
+    # 3줄 이상 연속 줄바꿈 → 2줄로
+    text = re.sub(r"\n{3,}", "\n\n", text)
+
     lines = [ln.strip() for ln in text.split("\n")]
     cleaned = []
     skip_next = False
     for ln in lines:
-        if not ln:
-            continue
-        # '작성일 :', '작성자 :', '조회수 :' 라벨과 바로 뒤 값 스킵
         if ln in ("작성일 :", "작성자 :", "조회수 :"):
             skip_next = True
             continue
@@ -142,7 +152,15 @@ def _clean_body(text: str) -> str:
             skip_next = False
             continue
         cleaned.append(ln)
-    return "\n".join(cleaned)
+
+    # 빈 줄 처리: 연속 빈 줄은 하나로
+    result = []
+    for ln in cleaned:
+        if ln == "" and (not result or result[-1] == ""):
+            continue
+        result.append(ln)
+
+    return "\n".join(result).strip()
 
 
 # 단독 실행 시 테스트
