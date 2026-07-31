@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+import re
 import requests
 from bs4 import BeautifulSoup
 
@@ -73,8 +75,19 @@ def fetch_notice_list(page: int = 1):
             "url": f"{BASE}{href}",
         })
 
-    return notices
-
+    # 최근 3개월 공지만 (상단 고정공지의 과거 글 제외)
+    cutoff = datetime.now() - timedelta(days=90)
+    recent = []
+    for n in notices:
+        if not n["date"]:
+            continue
+        try:
+            d = datetime.strptime(n["date"], "%Y.%m.%d")
+        except ValueError:
+            continue
+        if d >= cutoff:
+            recent.append(n)
+    return recent
 
 def fetch_notice_detail(notice_id: str):
     """개별 공지 상세 페이지에서 제목·본문 텍스트를 뽑아온다."""
@@ -87,9 +100,21 @@ def fetch_notice_detail(notice_id: str):
     title_tag = soup.select_one(".board-view strong, .view-title, .artclViewTitle")
     title = title_tag.get_text(strip=True) if title_tag else ""
 
-    # 본문 영역 — 실제 내용은 'view viewCont' 클래스
+    # 본문 영역
     body_tag = soup.select_one(".viewCont")
-    body_text = body_tag.get_text("\n", strip=True) if body_tag else ""
+    if body_tag:
+        # <br>과 <p>는 줄바꿈으로 살리고, 나머지 잘게 쪼개진 태그는 이어붙임
+        for br in body_tag.find_all("br"):
+            br.replace_with("\n")
+        # 문단(p, div) 뒤에 줄바꿈 표시 삽입
+        for p in body_tag.find_all(["p", "div"]):
+            p.append("\n")
+        # separator 없이 추출 → 글자 단위 줄바꿈 방지
+        body_text = body_tag.get_text()
+    else:
+        body_text = ""
+
+    body_text = _clean_body(body_text)
 
     # 첨부파일 링크 수집 (.hwp, .pdf 등)
     attachments = []
@@ -108,6 +133,34 @@ def fetch_notice_detail(notice_id: str):
         "attachments": attachments,
         "url": url,
     }
+
+
+def _clean_body(text: str) -> str:
+    """본문 앞 메타데이터 제거 + 과도한 줄바꿈/공백 정리."""
+    import re
+    # 3줄 이상 연속 줄바꿈 → 2줄로
+    text = re.sub(r"\n{3,}", "\n\n", text)
+
+    lines = [ln.strip() for ln in text.split("\n")]
+    cleaned = []
+    skip_next = False
+    for ln in lines:
+        if ln in ("작성일 :", "작성자 :", "조회수 :"):
+            skip_next = True
+            continue
+        if skip_next:
+            skip_next = False
+            continue
+        cleaned.append(ln)
+
+    # 빈 줄 처리: 연속 빈 줄은 하나로
+    result = []
+    for ln in cleaned:
+        if ln == "" and (not result or result[-1] == ""):
+            continue
+        result.append(ln)
+
+    return "\n".join(result).strip()
 
 
 # 단독 실행 시 테스트

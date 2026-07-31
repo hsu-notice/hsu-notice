@@ -1,49 +1,78 @@
-import React, { useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet } from 'react-native';
-import { DUMMY_NOTICES } from '../dummyData';
+import React, { useState, useEffect } from 'react';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { fetchNotices, Notice } from '../api';
 
-export default function NoticeListScreen() {
-  const [onlyMine, setOnlyMine] = useState(false);
+export default function NoticeListScreen({ navigation }: any) {
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
 
-  const data = onlyMine ? DUMMY_NOTICES.filter((n) => n.forMe) : DUMMY_NOTICES;
+  const load = async (p: number) => {
+    setLoading(true);
+    try {
+      const data = await fetchNotices(p);
+      setNotices(data);
+      setPage(p);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load(1);
+  }, []);
 
   return (
     <View style={styles.container}>
-      <View style={styles.toggleRow}>
-        <TouchableOpacity
-          style={[styles.toggleBtn, !onlyMine && styles.toggleActive]}
-          onPress={() => setOnlyMine(false)}
-        >
-          <Text>전체 공지</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.toggleBtn, onlyMine && styles.toggleActive]}
-          onPress={() => setOnlyMine(true)}
-        >
-          <Text>내 공지</Text>
-        </TouchableOpacity>
-      </View>
-
-      <FlatList
-        data={data}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>{item.title}</Text>
-            <Text style={styles.cardDate}>{item.date}</Text>
-          </View>
-        )}
-      />
+      {loading ? (
+        <ActivityIndicator style={{ marginTop: 40 }} />
+      ) : (
+        <FlatList
+          data={notices}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={styles.card}
+              onPress={() => navigation.navigate('NoticeDetail', { id: item.id })}
+            >
+              {!!item.category && <Text style={styles.category}>{item.category}</Text>}
+              <Text style={styles.cardTitle}>{item.title}</Text>
+              <Text style={styles.cardDate}>{item.writer} · {item.date}</Text>
+            </TouchableOpacity>
+          )}
+          ListEmptyComponent={<Text style={styles.empty}>최근 3개월 공지가 없습니다.</Text>}
+          ListFooterComponent={
+            <View style={styles.pager}>
+              <TouchableOpacity
+                disabled={page <= 1}
+                onPress={() => load(page - 1)}
+                style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
+              >
+                <Text>이전</Text>
+              </TouchableOpacity>
+              <Text style={styles.pageNum}>{page}</Text>
+              <TouchableOpacity onPress={() => load(page + 1)} style={styles.pageBtn}>
+                <Text>다음</Text>
+              </TouchableOpacity>
+            </View>
+          }
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16 },
-  toggleRow: { flexDirection: 'row', marginBottom: 16, gap: 8 },
-  toggleBtn: { flex: 1, padding: 10, borderRadius: 8, backgroundColor: '#eee', alignItems: 'center' },
-  toggleActive: { backgroundColor: '#cdd9ff' },
   card: { padding: 16, backgroundColor: '#f5f5f5', borderRadius: 8, marginBottom: 10 },
+  category: { fontSize: 12, color: '#3a5fcd', marginBottom: 4 },
   cardTitle: { fontSize: 16, marginBottom: 4 },
   cardDate: { fontSize: 12, color: '#888' },
+  empty: { textAlign: 'center', marginTop: 40, color: '#888' },
+  pager: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 20, paddingVertical: 20 },
+  pageBtn: { paddingHorizontal: 20, paddingVertical: 10, backgroundColor: '#e0e6ff', borderRadius: 8 },
+  pageBtnDisabled: { backgroundColor: '#eee' },
+  pageNum: { fontSize: 16, fontWeight: 'bold' },
 });
