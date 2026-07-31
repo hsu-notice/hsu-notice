@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
-import NoticeListScreen from './screens/NoticeListScreen';
+import NoticeStack from './NoticeStack';
 import HomeScreen from './screens/HomeScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import KeywordScreen from './screens/KeywordScreen';
@@ -19,8 +19,8 @@ export default function AppNavigator() {
       <Tab.Navigator initialRouteName="Home">
         <Tab.Screen
           name="Notices"
-          component={NoticeListScreen}
-          options={{ title: '공지', tabBarIcon: tabIcon('📋') }}
+          component={NoticeStack}
+          options={{ title: '공지', headerShown: false, tabBarIcon: tabIcon('📋') }}
         />
         <Tab.Screen
           name="Keyword"
