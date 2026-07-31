@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+import re
 import requests
 from bs4 import BeautifulSoup
 
@@ -73,8 +75,19 @@ def fetch_notice_list(page: int = 1):
             "url": f"{BASE}{href}",
         })
 
-    return notices
-
+    # 최근 3개월 공지만 (상단 고정공지의 과거 글 제외)
+    cutoff = datetime.now() - timedelta(days=90)
+    recent = []
+    for n in notices:
+        if not n["date"]:
+            continue
+        try:
+            d = datetime.strptime(n["date"], "%Y.%m.%d")
+        except ValueError:
+            continue
+        if d >= cutoff:
+            recent.append(n)
+    return recent
 
 def fetch_notice_detail(notice_id: str):
     """개별 공지 상세 페이지에서 제목·본문 텍스트를 뽑아온다."""
@@ -87,9 +100,12 @@ def fetch_notice_detail(notice_id: str):
     title_tag = soup.select_one(".board-view strong, .view-title, .artclViewTitle")
     title = title_tag.get_text(strip=True) if title_tag else ""
 
-    # 본문 영역 — 실제 내용은 'view viewCont' 클래스
+    # 본문 영역
     body_tag = soup.select_one(".viewCont")
     body_text = body_tag.get_text("\n", strip=True) if body_tag else ""
+
+    # 본문 앞 메타데이터(작성일/작성자/조회수) 노이즈 제거
+    body_text = _clean_body(body_text)
 
     # 첨부파일 링크 수집 (.hwp, .pdf 등)
     attachments = []
@@ -108,6 +124,25 @@ def fetch_notice_detail(notice_id: str):
         "attachments": attachments,
         "url": url,
     }
+
+
+def _clean_body(text: str) -> str:
+    """본문 앞에 섞여 나오는 작성일/작성자/조회수 및 카테고리·제목 반복을 제거."""
+    lines = [ln.strip() for ln in text.split("\n")]
+    cleaned = []
+    skip_next = False
+    for ln in lines:
+        if not ln:
+            continue
+        # '작성일 :', '작성자 :', '조회수 :' 라벨과 바로 뒤 값 스킵
+        if ln in ("작성일 :", "작성자 :", "조회수 :"):
+            skip_next = True
+            continue
+        if skip_next:
+            skip_next = False
+            continue
+        cleaned.append(ln)
+    return "\n".join(cleaned)
 
 
 # 단독 실행 시 테스트
