@@ -17,6 +17,7 @@ export type NoticeDetail = {
   body: string;
   attachments: { name: string; url: string }[];
   url: string;
+  pinned: boolean;
 };
 
 export async function fetchNotices(page: number = 1): Promise<Notice[]> {

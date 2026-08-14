@@ -37,6 +37,14 @@ export default function NoticeListScreen({ navigation }: any) {
               style={styles.card}
               onPress={() => navigation.navigate('NoticeDetail', { id: item.id })}
             >
+              <View style={styles.cardTop}>
+                            {item.pinned && <Text style={styles.pin}>📌</Text>}
+                            {!!item.category && (
+                              <View style={styles.badge}>
+                                <Text style={styles.badgeText}>{item.category}</Text>
+                              </View>
+                            )}
+                          </View>
               {!!item.category && <Text style={styles.category}>{item.category}</Text>}
               <Text style={styles.cardTitle}>{item.title}</Text>
               <Text style={styles.cardDate}>{item.writer} · {item.date}</Text>
@@ -75,4 +83,8 @@ const styles = StyleSheet.create({
   pageBtn: { paddingHorizontal: 20, paddingVertical: 10, backgroundColor: '#e0e6ff', borderRadius: 8 },
   pageBtnDisabled: { backgroundColor: '#eee' },
   pageNum: { fontSize: 16, fontWeight: 'bold' },
+  cardTop: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, gap: 6 },
+    pin: { fontSize: 13 },
+    badge: { backgroundColor: '#e0e6ff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
+    badgeText: { fontSize: 11, color: '#3a5fcd' },
 });
