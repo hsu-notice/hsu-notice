@@ -15,8 +15,19 @@ HEADERS = {
 
 
 def fetch_notice_list(page: int = 1):
-    """공지 목록 페이지에서 글 목록을 뽑아온다."""
-    res = requests.get(LIST_URL, params={"page": page}, headers=HEADERS, timeout=10)
+    """공지 목록 페이지에서 글 목록을 뽑아온다. (페이징은 POST 방식)"""
+    # pageForm이 POST로 보내는 파라미터들을 그대로 재현
+    payload = {
+        "page": str(page),
+        "findType": "",
+        "findWord": "",
+        "findClSeq": "",
+        "findOpnwrd": "",
+        "rgsBgndeStr": "",
+        "rgsEnddeStr": "",
+        "layout": "",
+    }
+    res = requests.post(LIST_URL, data=payload, headers=HEADERS, timeout=10)
     res.raise_for_status()
     soup = BeautifulSoup(res.text, "html.parser")
 
@@ -27,6 +38,15 @@ def fetch_notice_list(page: int = 1):
     for link_tag in soup.select("a[href*='artclView.do']"):
         row = link_tag.find_parent("tr")
         if not row:
+            continue
+
+        # 번호 칸 확인 — 고정공지는 '일반공지'(글자), 일반글은 숫자
+        num_cell = row.select_one("td")
+        num_text = num_cell.get_text(strip=True) if num_cell else ""
+        is_pinned = not num_text.isdigit()
+
+        # 2페이지 이상에서는 고정공지 건너뛰기 (A 방식)
+        if page >= 2 and is_pinned:
             continue
 
         href = link_tag.get("href", "")
@@ -73,6 +93,7 @@ def fetch_notice_list(page: int = 1):
             "writer": writer,
             "date": date,
             "url": f"{BASE}{href}",
+            "pinned": is_pinned,   # 추가
         })
 
     # 최근 3개월 공지만 (상단 고정공지의 과거 글 제외)
@@ -165,8 +186,17 @@ def _clean_body(text: str) -> str:
 
 # 단독 실행 시 테스트
 if __name__ == "__main__":
-    detail = fetch_notice_detail("223374")  # 트랙변경 공지
-    print("제목:", detail["title"])
-    print("첨부:", [a["name"] for a in detail["attachments"]])
-    print("=== 본문 ===")
-    print(detail["body"][:500] if detail["body"] else "(본문 텍스트 없음 — 이미지 공지)")
+    p1 = fetch_notice_list(1)
+    p2 = fetch_notice_list(2)
+
+    # 고정공지 제외하고 비교하려면, 겹치지 않는 ID가 있는지 확인
+    ids1 = set(n["id"] for n in p1)
+    ids2 = set(n["id"] for n in p2)
+
+    only_in_p2 = ids2 - ids1
+    print("1페이지 전용 개수:", len(ids1 - ids2))
+    print("2페이지 전용 개수:", len(only_in_p2))
+    if only_in_p2:
+        print("✅ 페이징 성공 — 2페이지에만 있는 글 존재")
+    else:
+        print("❌ 여전히 동일")
