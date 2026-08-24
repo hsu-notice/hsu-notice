@@ -44,3 +44,32 @@ def is_match(notice, user) -> bool:
 def match_notices_for_user(notices, user):
     """사용자에게 해당하는 공지만 필터링해서 반환"""
     return [n for n in notices if is_match(n, user)]
+
+
+def match_reason(notice, user) -> str:
+    """이 공지가 사용자에게 매칭된 이유를 한 줄로 생성."""
+    reasons = []
+
+    grades = json.loads(notice.grades or "[]")
+    departments = json.loads(notice.departments or "[]")
+    tags = json.loads(notice.tags or "[]")
+    user_tags = json.loads(user.interest_tags or "[]")
+
+    if grades and user.grade in grades:
+        reasons.append(f"{user.grade}학년 대상")
+
+    if departments:
+        for d in departments:
+            if d in user.department or user.department in d:
+                reasons.append(f"{d} 관련")
+                break
+
+    if tags:
+        matched_tags = [t for t in tags if t in user_tags]
+        if matched_tags:
+            reasons.append(f"관심 태그: {', '.join(matched_tags)}")
+
+    if not reasons:
+        return "전체 학생 대상 공지"
+
+    return " · ".join(reasons)

@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from crawler import fetch_notice_list, fetch_notice_detail
 from database import SessionLocal, Notice, User
-from matcher import match_notices_for_user
+from matcher import match_notices_for_user, match_reason
 from pydantic import BaseModel
 from typing import List
 
@@ -64,7 +64,7 @@ def upsert_user(profile: UserProfile):
 
 @app.get("/notices/for-me/{user_id}")
 def get_my_notices(user_id: str):
-    """사용자에게 해당하는 공지만 반환"""
+    """사용자에게 해당하는 공지만 반환 (매칭 이유 포함)"""
     db = SessionLocal()
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
@@ -73,7 +73,12 @@ def get_my_notices(user_id: str):
 
     all_notices = db.query(Notice).order_by(Notice.date.desc()).all()
     matched = match_notices_for_user(all_notices, user)
-    result = [notice_to_dict(n) for n in matched]
+
+    result = []
+    for n in matched:
+        d = notice_to_dict(n)
+        d["reason"] = match_reason(n, user)   # 매칭 이유 추가
+        result.append(d)
     db.close()
     return result
 

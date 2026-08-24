@@ -25,6 +25,14 @@ export default function HomeScreen() {
         renderItem={({ item }) => (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{item.title}</Text>
+
+            {/* 추천 이유 배지 */}
+            {!!item.reason && (
+              <View style={styles.reasonBox}>
+                <Text style={styles.reasonText}>💡 {item.reason}</Text>
+              </View>
+            )}
+
             <Text style={styles.summary}>{item.summary}</Text>
             <View style={styles.metaRow}>
               {item.tags.map((t) => (
@@ -54,4 +62,6 @@ const styles = StyleSheet.create({
   deadline: { fontSize: 12, color: '#c0392b', marginBottom: 10 },
   moveBtn: { backgroundColor: '#cdd9ff', padding: 10, borderRadius: 6, alignItems: 'center' },
   moveBtnText: { fontSize: 14 },
+  reasonBox: { backgroundColor: '#eef3ff', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 8, alignSelf: 'flex-start' },
+  reasonText: { fontSize: 12, color: '#3a5fcd' },
 });

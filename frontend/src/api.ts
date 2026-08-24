@@ -19,6 +19,7 @@ export type Notice = {
   enrollment: string;
   tags: string[];
   deadline: string;
+  reason?: string;
 };
 
 export type NoticeDetail = Notice & { body: string };
