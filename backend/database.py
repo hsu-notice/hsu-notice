@@ -34,6 +34,18 @@ class Notice(Base):
     created_at = Column(DateTime, default=datetime.now)
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(String, primary_key=True)  # 기기 ID 또는 임의 ID
+    grade = Column(String)                  # "3"
+    department = Column(String)             # "컴퓨터공학부" (또는 트랙명)
+    student_id = Column(String)             # "21700000"
+    enrollment = Column(String)             # "재학" / "휴학"
+    interest_tags = Column(Text)            # JSON: ["장학금","취업"]
+    fcm_token = Column(String)              # 푸시용 (나중에)
+    created_at = Column(DateTime, default=datetime.now)
+
 def init_db():
     """테이블 생성 (없으면 만들고, 있으면 그대로)"""
     Base.metadata.create_all(engine)
