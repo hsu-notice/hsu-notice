@@ -105,9 +105,9 @@ def fetch_notice_detail(notice_id: str):
     res.raise_for_status()
     soup = BeautifulSoup(res.text, "html.parser")
 
-    # 제목: strong 태그에 순수 제목만 들어있음
-    title_tag = cols[1].select_one("strong")
-    title = title_tag.get_text(strip=True) if title_tag else link_tag.get_text(strip=True)
+    # 제목: 상세 페이지 제목 영역
+    title_tag = soup.select_one(".board-view strong, .view-title, .artclViewTitle")
+    title = title_tag.get_text(strip=True) if title_tag else ""
 
     # 본문 영역
     body_tag = soup.select_one(".viewCont")
