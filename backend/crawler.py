@@ -15,8 +15,19 @@ HEADERS = {
 
 
 def fetch_notice_list(page: int = 1):
-    """공지 목록 페이지에서 글 목록을 뽑아온다."""
-    res = requests.get(LIST_URL, params={"page": page}, headers=HEADERS, timeout=10)
+    """공지 목록 페이지에서 글 목록을 뽑아온다. (페이징은 POST 방식)"""
+    # pageForm이 POST로 보내는 파라미터들을 그대로 재현
+    payload = {
+        "page": str(page),
+        "findType": "",
+        "findWord": "",
+        "findClSeq": "",
+        "findOpnwrd": "",
+        "rgsBgndeStr": "",
+        "rgsEnddeStr": "",
+        "layout": "",
+    }
+    res = requests.post(LIST_URL, data=payload, headers=HEADERS, timeout=10)
     res.raise_for_status()
     soup = BeautifulSoup(res.text, "html.parser")
 
@@ -25,55 +36,53 @@ def fetch_notice_list(page: int = 1):
 
     # artclView 링크를 직접 찾아서 그 부모 행(tr)을 기준으로 파싱
     for link_tag in soup.select("a[href*='artclView.do']"):
-        row = link_tag.find_parent("tr")
-        if not row:
-            continue
+            row = link_tag.find_parent("tr")
+            if not row:
+                continue
 
-        href = link_tag.get("href", "")
-        # href 예: /bbs/hansung/2127/223483/artclView.do
-        parts = href.strip("/").split("/")
-        notice_id = parts[3] if len(parts) > 3 else None
-        if not notice_id or notice_id in seen:
-            continue
-        seen.add(notice_id)
+            cols = row.find_all("td")
+            if len(cols) < 5:
+                continue  # 정상 행이 아니면 스킵
 
-        # 제목: 링크 안의 순수 텍스트 (카테고리 em, '새글' 등 부가 텍스트 섞일 수 있음)
-        title = link_tag.get_text(strip=True)
+            # td[0] 번호 — 고정공지는 '일반공지'(글자), 일반글은 숫자
+            num_text = cols[0].get_text(strip=True)
+            is_pinned = not num_text.isdigit()
 
-        # 카테고리 (제목 앞 태그) — em 또는 특정 span
-        cat_tag = link_tag.select_one("em, .category, .cate")
-        category = cat_tag.get_text(strip=True) if cat_tag else ""
-        # 제목에서 카테고리 텍스트가 앞에 붙어 있으면 제거
-        if category and title.startswith(category):
-            title = title[len(category):].strip()
-        # '새글' 꼬리표 제거
-        title = title.replace("새글", "").strip()
+            # 2페이지 이상에서는 고정공지 건너뛰기 (A 방식)
+            if page >= 2 and is_pinned:
+                continue
 
-        # 같은 행의 td들에서 작성자/작성일 추출
-        cols = row.find_all("td")
-        writer = ""
-        date = ""
-        for c in cols:
-            txt = c.get_text(strip=True)
-            # 날짜 형식(2026.07.21)이면 작성일로 인식
-            if len(txt) == 10 and txt.count(".") == 2:
-                date = txt
-        # 작성자는 보통 날짜 앞 컬럼 — 부서명 키워드로 잡거나 위치로
-        # 우선 위치 기반: 제목 td 다음쪽 td들 중 날짜/숫자 아닌 것
-        for c in cols:
-            txt = c.get_text(strip=True)
-            if txt and txt != date and "팀" in txt or "센터" in txt or "대학" in txt:
-                writer = txt
-                break
+            href = link_tag.get("href", "")
+            parts = href.strip("/").split("/")
+            notice_id = parts[3] if len(parts) > 3 else None
+            if not notice_id or notice_id in seen:
+                continue
+            seen.add(notice_id)
 
-        notices.append({
-            "id": notice_id,
-            "title": title,
-            "category": category,
-            "writer": writer,
-            "date": date,
-            "url": f"{BASE}{href}",
-        })
+            # td[1] = 카테고리 + 제목
+            # 카테고리는 em 태그(이탤릭), 제목은 그 뒤 텍스트
+            cat_tag = cols[1].select_one(".cate-name")
+            category = cat_tag.get_text(strip=True) if cat_tag else ""
+
+            # 제목: 링크 텍스트에서 카테고리와 '새글' 제거
+            title = link_tag.get_text(strip=True)
+            if category and title.startswith(category):
+                title = title[len(category):].strip()
+            title = title.replace("새글", "").strip()
+
+            # td[2] = 작성자, td[4] = 작성일 (위치 고정)
+            writer = cols[2].get_text(strip=True)
+            date = cols[4].get_text(strip=True)
+
+            notices.append({
+                "id": notice_id,
+                "title": title,
+                "category": category,
+                "writer": writer,
+                "date": date,
+                "url": f"{BASE}{href}",
+                "pinned": is_pinned,
+            })
 
     # 최근 3개월 공지만 (상단 고정공지의 과거 글 제외)
     cutoff = datetime.now() - timedelta(days=90)
@@ -96,7 +105,7 @@ def fetch_notice_detail(notice_id: str):
     res.raise_for_status()
     soup = BeautifulSoup(res.text, "html.parser")
 
-    # 제목: 본문 영역 위의 제목 태그 (strong 또는 view 영역 헤더)
+    # 제목: 상세 페이지 제목 영역
     title_tag = soup.select_one(".board-view strong, .view-title, .artclViewTitle")
     title = title_tag.get_text(strip=True) if title_tag else ""
 
@@ -165,8 +174,7 @@ def _clean_body(text: str) -> str:
 
 # 단독 실행 시 테스트
 if __name__ == "__main__":
-    detail = fetch_notice_detail("223374")  # 트랙변경 공지
-    print("제목:", detail["title"])
-    print("첨부:", [a["name"] for a in detail["attachments"]])
-    print("=== 본문 ===")
-    print(detail["body"][:500] if detail["body"] else "(본문 텍스트 없음 — 이미지 공지)")
+    p1 = fetch_notice_list(1)
+    for n in p1[:8]:
+        pin = "📌" if n["pinned"] else "  "
+        print(f"{pin} [{n['category']}] {n['title'][:30]} | {n['writer']} | {n['date']}")
