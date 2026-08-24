@@ -1,1 +1,5 @@
 Select-String -Path ..\.gitignore -Pattern "env"
+.env
+*.db
+__pycache__/
+venv/

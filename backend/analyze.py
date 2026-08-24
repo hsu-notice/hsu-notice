@@ -53,7 +53,7 @@ def analyze_notice(title: str, body: str) -> dict:
     content = f"[제목]\n{title}\n\n[본문]\n{body[:3000]}"  # 본문 과도하게 길면 자름
 
     response = client.models.generate_content(
-        model="gemini-3.6-flash",
+        model="gemini-3.5-flash-lite",
         contents=content,
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
