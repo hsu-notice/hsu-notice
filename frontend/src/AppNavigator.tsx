@@ -2,6 +2,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { COLORS } from './theme';
 
 import NoticeStack from './NoticeStack';
 import HomeScreen from './screens/HomeScreen';
@@ -16,7 +17,14 @@ const tabIcon = (emoji: string) => () => <Text style={{ fontSize: 18 }}>{emoji}<
 export default function AppNavigator() {
   return (
     <NavigationContainer>
-      <Tab.Navigator initialRouteName="Home">
+      <Tab.Navigator
+          initialRouteName="Home"
+          screenOptions={{
+            tabBarActiveTintColor: COLORS.primary,
+            tabBarInactiveTintColor: '#999',
+            headerTitleStyle: { color: COLORS.text },
+          }}
+        >
         <Tab.Screen
           name="Notices"
           component={NoticeStack}
