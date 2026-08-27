@@ -14,7 +14,12 @@ export default function HomeScreen() {
   }, []);
 
   if (loading) return <ActivityIndicator style={{ marginTop: 40 }} />;
-
+  const scoreColor = (score?: number) => {
+    if (!score) return { backgroundColor: '#bbb' };
+    if (score >= 80) return { backgroundColor: '#e74c3c' };   // 강력 추천 빨강
+    if (score >= 60) return { backgroundColor: '#e67e22' };   // 추천 주황
+    return { backgroundColor: '#f1c40f' };                    // 관련 노랑
+  };
   return (
     <View style={styles.container}>
       <Text style={styles.heading}>나에게 해당할 수 있는 공지</Text>
@@ -24,13 +29,18 @@ export default function HomeScreen() {
         ListEmptyComponent={<Text style={styles.empty}>맞춤 공지가 없습니다.</Text>}
         renderItem={({ item }) => (
           <View style={styles.card}>
+            {/* 적합도 배지 */}
+            <View style={styles.scoreRow}>
+              <View style={[styles.scoreBadge, scoreColor(item.score)]}>
+                <Text style={styles.scoreText}>{item.score}%</Text>
+              </View>
+              <Text style={styles.gradeText}>{item.grade}</Text>
+            </View>
+
             <Text style={styles.cardTitle}>{item.title}</Text>
 
-            {/* 추천 이유 배지 */}
             {!!item.reason && (
-              <View style={styles.reasonBox}>
-                <Text style={styles.reasonText}>💡 {item.reason}</Text>
-              </View>
+              <Text style={styles.reasonText}>💡 {item.reason}</Text>
             )}
 
             <Text style={styles.summary}>{item.summary}</Text>
@@ -64,4 +74,9 @@ const styles = StyleSheet.create({
   moveBtnText: { fontSize: 14 },
   reasonBox: { backgroundColor: '#eef3ff', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 8, alignSelf: 'flex-start' },
   reasonText: { fontSize: 12, color: '#3a5fcd' },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  scoreBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  scoreText: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
+  gradeText: { fontSize: 13, color: '#555', fontWeight: '600' },
+  reasonText: { fontSize: 12, color: '#3a5fcd', marginBottom: 8 },
 });

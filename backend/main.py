@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from crawler import fetch_notice_list, fetch_notice_detail
 from database import SessionLocal, Notice, User
-from matcher import match_notices_for_user, match_reason
+from matcher import match_notices_for_user, match_reason,calculate_score, build_reason
 from pydantic import BaseModel
 from typing import List
 
@@ -64,23 +64,29 @@ def upsert_user(profile: UserProfile):
 
 @app.get("/notices/for-me/{user_id}")
 def get_my_notices(user_id: str):
-    """사용자에게 해당하는 공지만 반환 (매칭 이유 포함)"""
+    """사용자 맞춤 공지 — 적합도 점수 계산, 40점 미만 제외, 점수순 정렬"""
     db = SessionLocal()
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         db.close()
         return {"error": "user not found"}
 
-    all_notices = db.query(Notice).order_by(Notice.date.desc()).all()
-    matched = match_notices_for_user(all_notices, user)
-
-    result = []
-    for n in matched:
+    all_notices = db.query(Notice).all()
+    scored = []
+    for n in all_notices:
+        result = calculate_score(n, user)
+        if result["score"] < 40:      # 40점 미만 숨김
+            continue
         d = notice_to_dict(n)
-        d["reason"] = match_reason(n, user)   # 매칭 이유 추가
-        result.append(d)
+        d["score"] = result["score"]
+        d["grade"] = result["grade"]
+        d["reason"] = build_reason(result["breakdown"])
+        scored.append(d)
+
+    # 점수 높은 순 정렬
+    scored.sort(key=lambda x: x["score"], reverse=True)
     db.close()
-    return result
+    return scored
 
 @app.get("/notices")
 def get_notices():

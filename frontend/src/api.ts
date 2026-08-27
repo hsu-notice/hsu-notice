@@ -20,6 +20,8 @@ export type Notice = {
   tags: string[];
   deadline: string;
   reason?: string;
+  score?: number;
+  grade?: string;
 };
 
 export type NoticeDetail = Notice & { body: string };
